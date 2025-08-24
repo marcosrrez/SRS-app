@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Nouwen SRS — Ive Edition (SM-2)</title>
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="A beautiful spaced repetition system for studying Henri Nouwen's insights on worry, discontent, and modern life." />
+<meta name="keywords" content="spaced repetition, flashcards, Henri Nouwen, study app, SM-2 algorithm" />
+<style>
+  /* --------- Design language (Ive-inspired) --------- */
+  :root {
+    --bg1: #f6f7f9;
+    --bg2: #e9ecf2;
+    --ink: #0f1222;
+    --muted: #6f7690;
+    --accent: #2aa86f;
+    --accent-ink: #0b3c27;
+    --glass: rgba(255,255,255,.66);
+    --ring: rgba(27, 102, 68, .18);
+    --shadow: 0 20px 60px rgba(14,18,28,.12);
+    --radius: 20px;
+    --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    --font-base: 16px;
+    --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Segoe UI, Roboto, Helvetica, Arial, system-ui, "Apple Color Emoji","Segoe UI Emoji";
+  }
+  
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg1: #0b0d12;
+      --bg2: #12141a;
+      --ink: #eef1f8;
+      --muted: #aab1c1;
+      --glass: rgba(18,20,26,.55);
+      --ring: rgba(122, 200, 164, .22);
+      --shadow: 0 18px 50px rgba(0,0,0,.5);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --transition: none;
+    }
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  * { 
+    box-sizing: border-box; 
+  }
+  
+  html,body { 
+    height: 100%; 
+    margin: 0;
+  }
+  
+  body {
+    font: var(--font-base)/1.5 var(--font-family);
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 1200px at 15% -10%, var(--bg2), transparent 60%),
+      radial-gradient(1400px 1200px at 100% 120%, var(--bg2), transparent 60%),
+      linear-gradient(180deg, var(--bg1), var(--bg2));
+    display: grid;
+    place-items: center;
+    padding: 22px;
+    min-height: 100vh;
+  }
+
+  /* Focus management */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Layout improvements */
+  .wrap {
+    width: min(920px, 100%);
+    display: grid;
+    gap: 20px;
+  }
+  
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    align-items: center;
+  }
+  
+  @media (max-width: 640px) {
+    header {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    
+    .top-actions {
+      justify-self: center;
+    }
+  }
+  
+  h1 {
+    margin: 0;
+    font-weight: 700;
+    letter-spacing: .2px;
+    font-size: clamp(18px, 2.2vw, 24px);
+  }
+  
+  .chips { 
+    display: flex; 
+    gap: 8px; 
+    flex-wrap: wrap; 
+  }
+  
+  .chip {
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.45);
+    border: 1px solid rgba(0,0,0,.06);
+    backdrop-filter: saturate(130%) blur(8px);
+    -webkit-backdrop-filter: saturate(130%) blur(8px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 13px;
+    transition: var(--transition);
+  }
+
+  /* Card improvements */
+  .stage {
+    display: grid;
+    place-items: center;
+    min-height: min(66vh, 560px);
+  }
+  
+  .card {
+    width: min(860px, 100%);
+    min-height: 280px;
+    border-radius: calc(var(--radius) + 8px);
+    background: var(--glass);
+    border: 1px solid rgba(255,255,255,.55);
+    outline: 1px solid rgba(0,0,0,.04);
+    box-shadow: var(--shadow);
+    padding: clamp(18px, 3vw, 30px);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    display: grid;
+    gap: 14px;
+    justify-items: center;
+    text-align: center;
+    transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s;
+    position: relative;
+  }
+  
+  .card:hover { 
+    transform: translateY(-1px); 
+  }
+  
+  .prompt {
+    font-weight: 730;
+    letter-spacing: .2px;
+    font-size: clamp(22px, 3.6vw, 30px);
+    line-height: 1.25;
+    user-select: text;
+  }
+  
+  .answer {
+    display: none;
+    color: var(--muted);
+    font-size: clamp(16px, 2.3vw, 18px);
+    max-width: 62ch;
+    user-select: text;
+  }
+  
+  .card.revealed .answer { 
+    display: block; 
+    animation: fadeIn .25s ease; 
+  }
+  
+  .card.revealed .prompt { 
+    opacity: .96; 
+  }
+
+  @keyframes fadeIn { 
+    from { 
+      opacity: 0; 
+      transform: translateY(4px);
+    } 
+    to { 
+      opacity: 1; 
+      transform: translateY(0);
+    } 
+  }
+
+  /* Controls improvements */
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  
+  .toolbar .hint {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+  
+  .bar {
+    display: none;
+    gap: 10px;
+    padding: 8px;
+    background: rgba(255,255,255,.55);
+    border: 1px solid rgba(0,0,0,.06);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+    border-radius: 999px;
+    backdrop-filter: blur(10px) saturate(120%);
+    -webkit-backdrop-filter: blur(10px) saturate(120%);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  
+  .card.revealed + .toolbar .bar { 
+    display: flex; 
+  }
+
+  /* Button improvements */
+  .btn {
+    cursor: pointer;
+    user-select: none;
+    border-radius: 999px;
+    padding: 10px 14px;
+    font-weight: 700;
+    border: 1px solid rgba(0,0,0,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.65));
+    color: var(--ink);
+    transition: var(--transition);
+    box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 2px 0 rgba(0,0,0,.04);
+    font-family: inherit;
+    font-size: 14px;
+    min-height: 44px; /* Better touch targets */
+  }
+  
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 4px 8px rgba(0,0,0,.08);
+  }
+  
+  .btn:active:not(:disabled) { 
+    transform: translateY(1px); 
+  }
+  
+  .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  
+  .btn-accent {
+    background: linear-gradient(180deg, #dff5ea, #c8eedc);
+    border-color: var(--ring);
+  }
+  
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid rgba(0,0,0,.08);
+  }
+
+  .top-actions { 
+    display: flex; 
+    gap: 8px; 
+    align-items: center;
+  }
+  
+  .icon {
+    width: 36px; 
+    height: 36px; 
+    display: grid; 
+    place-items: center;
+    border-radius: 10px; 
+    border: 1px solid rgba(0,0,0,.08);
+    background: rgba(255,255,255,.6);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4);
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  
+  .icon:active { 
+    transform: translateY(1px); 
+  }
+
+  /* Modal improvements */
+  .overlay {
+    position: fixed; 
+    inset: 0;
+    display: none;
+    place-items: center;
+    padding: 24px;
+    background: rgba(10,14,20,.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 1000;
+    overflow-y: auto;
+  }
+  
+  .overlay.show { 
+    display: grid; 
+  }
+  
+  .panel {
+    width: min(900px, 100%);
+    max-height: 90vh;
+    background: var(--glass);
+    border: 1px solid rgba(255,255,255,.55);
+    outline: 1px solid rgba(0,0,0,.04);
+    box-shadow: var(--shadow);
+    border-radius: calc(var(--radius) + 6px);
+    padding: clamp(16px, 2.4vw, 22px);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    overflow-y: auto;
+  }
+  
+  .panel h2 {
+    margin: 0 0 10px 0; 
+    font-size: 18px; 
+    letter-spacing: .2px;
+  }
+  
+  .grid {
+    display: grid; 
+    gap: 12px;
+    grid-template-columns: 1.1fr .9fr;
+  }
+  
+  @media (max-width: 840px) { 
+    .grid { 
+      grid-template-columns: 1fr; 
+    } 
+  }
+  
+  .field { 
+    display: grid; 
+    gap: 6px; 
+  }
+  
+  .field label {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  
+  .field input, 
+  .field textarea,
+  .field select {
+    border-radius: 14px; 
+    border: 1px solid rgba(0,0,0,.08);
+    padding: 10px 12px; 
+    font: inherit; 
+    background: rgba(255,255,255,.7);
+    transition: var(--transition);
+    min-height: 44px;
+  }
+  
+  .field input:focus,
+  .field textarea:focus,
+  .field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  
+  .field textarea {
+    resize: vertical;
+    min-height: 80px;
+  }
+  
+  .list {
+    max-height: 300px; 
+    overflow: auto; 
+    border-radius: 14px;
+    border: 1px solid rgba(0,0,0,.08);
+    background: rgba(255,255,255,.55);
+  }
+  
+  table { 
+    width: 100%; 
+    border-collapse: collapse; 
+  }
+  
+  th, td { 
+    padding: 10px 12px; 
+    border-bottom: 1px solid rgba(0,0,0,.06); 
+    text-align: left; 
+  }
+  
+  th { 
+    position: sticky; 
+    top: 0; 
+    background: rgba(255,255,255,.6); 
+    backdrop-filter: blur(6px); 
+    -webkit-backdrop-filter: blur(6px);
+    font-weight: 600;
+    font-size: 14px;
+  }
+  
+  .right { 
+    text-align: right; 
+    color: var(--muted); 
+  }
+  
+  .muted { 
+    color: var(--muted); 
+  }
+
+  /* File upload styling */
+  .file-input {
+    display: none;
+  }
+
+  .file-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  /* Toast notifications */
+  .toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: var(--glass);
+    border: 1px solid rgba(255,255,255,.55);
+    border-radius: 14px;
+    padding: 12px 16px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    z-index: 1001;
+    transform: translateX(calc(100% + 20px));
+    transition: transform 0.3s ease;
+    max-width: 300px;
+  }
+
+  .toast.show {
+    transform: translateX(0);
+  }
+
+  .toast.success {
+    border-left: 4px solid var(--accent);
+  }
+
+  .toast.error {
+    border-left: 4px solid #ef4444;
+  }
+
+  /* Accessibility helpers */
+  .sr { 
+    position: absolute; 
+    width: 1px; 
+    height: 1px; 
+    overflow: hidden; 
+    clip: rect(1px,1px,1px,1px); 
+    white-space: nowrap; 
+  }
+
+  /* Loading states */
+  .loading {
+    opacity: 0.7;
+    pointer-events: none;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+    border-top-color: var(--accent);
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Enhanced responsiveness */
+  @media (max-width: 480px) {
+    body {
+      padding: 16px;
+    }
+    
+    .card {
+      min-height: 240px;
+      padding: 16px;
+    }
+    
+    .prompt {
+      font-size: clamp(20px, 5vw, 26px);
+    }
+    
+    .answer {
+      font-size: clamp(14px, 4vw, 16px);
+    }
+    
+    .toolbar {
+      gap: 8px;
+    }
+    
+    .btn {
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" role="application" aria-label="Spaced repetition trainer">
+  <header>
+    <h1>Nouwen SRS — Ive Edition</h1>
+    <div class="top-actions">
+      <div class="chip" id="stat-due" aria-live="polite">Due: 0</div>
+      <div class="chip" id="stat-new">New: 0</div>
+      <div class="chip" id="stat-total">Total: 0</div>
+      <button class="icon" id="stats" title="View detailed statistics" aria-label="View statistics">
+        <span aria-hidden="true">📊</span>
+      </button>
+      <button class="icon" id="reset-session" title="Reset session (Ctrl+R)" aria-label="Reset study session">
+        <span aria-hidden="true">🔄</span>
+      </button>
+      <button class="icon" id="manage" title="Manage (add / edit / import / export)" aria-label="Open manage panel">
+        <span aria-hidden="true">⋯</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="card" id="card" aria-live="polite" role="region" aria-label="Current flashcard">
+      <div class="muted" id="empty">No cards due. Add new, or study one early.</div>
+      <div class="prompt" id="q" style="display:none" role="heading" aria-level="2"></div>
+      <div class="answer" id="a" role="region" aria-label="Card answer"></div>
+    </section>
+
+    <div class="toolbar">
+      <button class="btn btn-accent" id="reveal" aria-describedby="reveal-hint">Show Answer</button>
+      <div class="bar" id="gradebar" role="group" aria-label="Grade your recall">
+        <button class="btn" data-grade="0" title="Again (1)" aria-label="Grade: Again">Again</button>
+        <button class="btn" data-grade="3" title="Hard (2)" aria-label="Grade: Hard">Hard</button>
+        <button class="btn btn-accent" data-grade="4" title="Good (3)" aria-label="Grade: Good">Good</button>
+        <button class="btn" data-grade="5" title="Easy (4)" aria-label="Grade: Easy">Easy</button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button class="btn btn-ghost" id="study-anyway" title="Pull a not-yet-due card">Study anyway</button>
+      <button class="btn btn-ghost" id="toggle-timer" title="Toggle study timer">Start Timer</button>
+      <span class="hint" id="reveal-hint">Space to reveal • 1/2/3/4 to grade • T for timer • M for manage • S for stats</span>
+      <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center;">
+        <span class="hint" id="session-stats">Session: 0 studied</span>
+        <span class="hint" id="timer-display" style="display: none;">00:00</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Overlay: Manage -->
+<div class="overlay" id="overlay" aria-hidden="true">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mgr-title">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h2 id="mgr-title">Manage Cards</h2>
+      <button class="btn" id="close" aria-label="Close manage panel">Close</button>
+    </div>
+
+    <div class="grid">
+      <section aria-labelledby="add-section">
+        <h3 id="add-section" class="sr">Add New Card</h3>
+        <div class="field">
+          <label for="front-in">Front (prompt)</label>
+          <input id="front-in" type="text" placeholder="e.g., What is 'frozen anger'?" />
+        </div>
+        <div class="field">
+          <label for="back-in">Back (answer)</label>
+          <textarea id="back-in" placeholder="Resentment." rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="tags-in">Tags (optional)</label>
+          <input id="tags-in" type="text" placeholder="e.g., nouwen, emotions, psychology" />
+          <span class="muted" style="font-size: 12px;">Separate tags with commas</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-accent" id="add">Add Card</button>
+          <button class="btn" id="seed">Load sample</button>
+          <span class="muted">New cards start due today.</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <button class="btn" id="export">Export JSON</button>
+          <label for="import-file" class="btn file-label">
+            <span>Import JSON</span>
+            <input type="file" id="import-file" class="file-input" accept=".json,application/json" />
+          </label>
+          <span class="muted">Export to JSON (great for Obsidian); Import merges by ID.</span>
+        </div>
+      </section>
+
+      <section aria-labelledby="cards-section">
+        <h3 id="cards-section" class="sr">All Cards</h3>
+        <div class="field" style="margin-bottom: 12px;">
+          <label for="search-cards">Search Cards</label>
+          <input id="search-cards" type="text" placeholder="Search front or back content..." />
+        </div>
+        <div style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+          <button class="btn" id="filter-all">All</button>
+          <button class="btn" id="filter-due">Due Today</button>
+          <button class="btn" id="filter-new">New Cards</button>
+          <button class="btn" id="filter-overdue">Overdue</button>
+        </div>
+        <div class="field" style="margin-bottom: 12px;">
+          <label for="tag-filter">Filter by Tag</label>
+          <select id="tag-filter">
+            <option value="">All Tags</option>
+          </select>
+        </div>
+        <div class="list">
+          <table aria-label="All cards">
+            <thead>
+              <tr>
+                <th scope="col">Front</th>
+                <th scope="col">Tags</th>
+                <th scope="col" class="right">Due</th>
+                <th scope="col" class="right">Iv</th>
+                <th scope="col" class="right">EF</th>
+                <th scope="col" class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="table"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Statistics Modal -->
+<div class="overlay" id="stats-overlay" aria-hidden="true">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h2 id="stats-title">Statistics</h2>
+      <button class="btn" id="close-stats" aria-label="Close statistics">Close</button>
+    </div>
+
+    <div class="grid">
+      <section>
+        <h3 style="margin: 0 0 10px 0; font-size: 16px;">Overview</h3>
+        <div style="display: grid; gap: 8px;">
+          <div class="chip">Total Cards: <span id="stats-total-cards">0</span></div>
+          <div class="chip">Due Today: <span id="stats-due-today">0</span></div>
+          <div class="chip">New Cards: <span id="stats-new-cards">0</span></div>
+          <div class="chip">Overdue Cards: <span id="stats-overdue">0</span></div>
+          <div class="chip">Average EF: <span id="stats-avg-ef">2.5</span></div>
+          <div class="chip">Cards Studied Today: <span id="stats-studied-today">0</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h3 style="margin: 0 0 10px 0; font-size: 16px;">Progress</h3>
+        <div style="display: grid; gap: 8px;">
+          <div class="chip">Retention Rate: <span id="stats-retention">N/A</span></div>
+          <div class="chip">Learning: <span id="stats-learning">0</span></div>
+          <div class="chip">Mature: <span id="stats-mature">0</span></div>
+          <div class="chip">Total Lapses: <span id="stats-total-lapses">0</span></div>
+          <div class="chip">Study Streak: <span id="stats-streak">0 days</span></div>
+          <div class="chip">Last Study: <span id="stats-last-study">Never</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div style="margin-top: 16px;">
+      <h3 style="margin: 0 0 10px 0; font-size: 16px;">Recent Activity</h3>
+      <div class="list" style="max-height: 200px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Cards Studied</th>
+              <th>Success Rate</th>
+            </tr>
+          </thead>
+          <tbody id="stats-history"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Enhanced SRS Application with improved error handling, UX, and architecture
+
+(function() {
+  'use strict';
+
+  /* ---------------- Configuration ---------------- */
+  const CONFIG = {
+    STORAGE_KEY: "ive_srs_v1",
+    STATS_KEY: "ive_srs_stats_v1",
+    TOAST_DURATION: 3000,
+    ANIMATION_DURATION: 250,
+    MAX_IMPORT_SIZE: 5 * 1024 * 1024, // 5MB
+    BREAK_REMINDER_MINUTES: 25, // Pomodoro technique
+    BREAK_DURATION_MINUTES: 5,
+  };
+
+  /* ---------------- Utilities ---------------- */
+  const Utils = {
+    todayISO() { 
+      const d = new Date(); 
+      d.setHours(0, 0, 0, 0); 
+      return d.toISOString(); 
+    },
+
+    addDaysISO(iso, days) { 
+      const d = new Date(iso); 
+      d.setDate(d.getDate() + days); 
+      d.setHours(0, 0, 0, 0); 
+      return d.toISOString(); 
+    },
+
+    fmtDate(iso) { 
+      return new Date(iso).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      }); 
+    },
+
+    uid() { 
+      return Math.random().toString(36).slice(2, 10); 
+    },
+
+    debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    },
+
+    sanitizeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    },
+
+    validateCard(card) {
+      return card && 
+             typeof card.front === 'string' && 
+             typeof card.back === 'string' &&
+             card.front.trim() !== '' && 
+             card.back.trim() !== '';
+    }
+  };
+
+  /* ---------------- Toast Notifications ---------------- */
+  const Toast = {
+    show(message, type = 'info') {
+      // Remove existing toasts
+      const existing = document.querySelectorAll('.toast');
+      existing.forEach(toast => toast.remove());
+
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      toast.setAttribute('role', 'alert');
+      toast.setAttribute('aria-live', 'polite');
+      
+      document.body.appendChild(toast);
+      
+      // Trigger animation
+      requestAnimationFrame(() => {
+        toast.classList.add('show');
+      });
+
+      // Auto remove
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+          if (toast.parentNode) {
+            toast.remove();
+          }
+        }, 300);
+      }, CONFIG.TOAST_DURATION);
+    },
+
+    success(message) {
+      this.show(message, 'success');
+    },
+
+    error(message) {
+      this.show(message, 'error');
+    }
+  };
+
+  /* ---------------- Storage with error handling ---------------- */
+  const Storage = {
+    cards: [],
+    stats: {
+      studiedToday: 0,
+      lastStudyDate: null,
+      dailyHistory: [], // Array of {date, studied, correct, total}
+      totalStudied: 0,
+      totalCorrect: 0
+    },
+
+    load() {
+      try {
+        const data = localStorage.getItem(CONFIG.STORAGE_KEY);
+        if (data) {
+          const parsed = JSON.parse(data);
+          if (Array.isArray(parsed)) {
+            // Validate and clean data
+            this.cards = parsed.filter(Utils.validateCard);
+            if (parsed.length !== this.cards.length) {
+              console.warn('Some invalid cards were filtered during load');
+              this.save(); // Clean up storage
+            }
+          }
+        }
+        
+        // Load statistics
+        const statsData = localStorage.getItem(CONFIG.STATS_KEY);
+        if (statsData) {
+          const parsedStats = JSON.parse(statsData);
+          this.stats = { ...this.stats, ...parsedStats };
+          
+          // Reset daily counter if it's a new day
+          const today = Utils.todayISO();
+          if (this.stats.lastStudyDate !== today) {
+            this.stats.studiedToday = 0;
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load data:', error);
+        Toast.error('Failed to load saved data');
+        this.cards = [];
+      }
+    },
+
+    save() {
+      try {
+        localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(this.cards));
+        localStorage.setItem(CONFIG.STATS_KEY, JSON.stringify(this.stats));
+      } catch (error) {
+        console.error('Failed to save data:', error);
+        Toast.error('Failed to save data');
+      }
+    },
+    
+    recordStudy(correct) {
+      const today = Utils.todayISO();
+      
+      // Update today's stats
+      this.stats.studiedToday += 1;
+      this.stats.totalStudied += 1;
+      if (correct) this.stats.totalCorrect += 1;
+      
+      // Update daily history
+      let todayEntry = this.stats.dailyHistory.find(entry => entry.date === today);
+      if (!todayEntry) {
+        todayEntry = { date: today, studied: 0, correct: 0, total: 0 };
+        this.stats.dailyHistory.push(todayEntry);
+      }
+      
+      todayEntry.studied += 1;
+      todayEntry.total += 1;
+      if (correct) todayEntry.correct += 1;
+      
+      // Keep only last 30 days
+      this.stats.dailyHistory = this.stats.dailyHistory
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 30);
+      
+      this.stats.lastStudyDate = today;
+      this.save();
+    },
+
+    export() {
+      try {
+        return JSON.stringify(this.cards, null, 2);
+      } catch (error) {
+        console.error('Failed to export cards:', error);
+        Toast.error('Failed to export cards');
+        return null;
+      }
+    },
+
+    import(jsonData) {
+      try {
+        if (typeof jsonData === 'string') {
+          if (jsonData.length > CONFIG.MAX_IMPORT_SIZE) {
+            throw new Error('Import file is too large');
+          }
+          jsonData = JSON.parse(jsonData);
+        }
+
+        if (!Array.isArray(jsonData)) {
+          throw new Error('Import data must be an array of cards');
+        }
+
+        // Validate all cards first
+        const validCards = jsonData.filter(Utils.validateCard);
+        if (validCards.length === 0) {
+          throw new Error('No valid cards found in import data');
+        }
+
+        // Merge with existing cards
+        const existingMap = new Map(this.cards.map(c => [c.id, c]));
+        validCards.forEach(card => {
+          // Ensure card has required fields
+          const mergedCard = {
+            id: card.id || Utils.uid(),
+            front: card.front.trim(),
+            back: card.back.trim(),
+            ef: card.ef || 2.5,
+            interval: card.interval || 0,
+            reps: card.reps || 0,
+            lapses: card.lapses || 0,
+            due: card.due || Utils.todayISO(),
+            tags: card.tags || [],
+            ...existingMap.get(card.id)
+          };
+          existingMap.set(mergedCard.id, mergedCard);
+        });
+
+        this.cards = Array.from(existingMap.values());
+        this.save();
+
+        Toast.success(`Imported ${validCards.length} cards successfully`);
+        if (validCards.length < jsonData.length) {
+          Toast.error(`${jsonData.length - validCards.length} invalid cards were skipped`);
+        }
+
+        return true;
+      } catch (error) {
+        console.error('Failed to import cards:', error);
+        Toast.error(`Import failed: ${error.message}`);
+        return false;
+      }
+    }
+  };
+
+  /* ---------------- SM-2 Scheduler (unchanged but with better error handling) ---------------- */
+  function sm2(card, grade) {
+    try {
+      const q = Math.max(0, Math.min(5, grade)); // Clamp grade
+      const ef = card.ef ?? 2.5;
+      let newEF = ef + (0.1 - (5-q)*(0.08 + (5-q)*0.02));
+      if (newEF < 1.3) newEF = 1.3;
+      
+      let reps = card.reps ?? 0;
+      let I = card.interval ?? 0;
+
+      if (q >= 3) {
+        if (reps === 0) I = 1;
+        else if (reps === 1) I = 6;
+        else I = Math.max(1, Math.round(I * newEF));
+        reps += 1;
+      } else {
+        reps = 0; 
+        I = 1; 
+        card.lapses = (card.lapses || 0) + 1;
+      }
+
+      card.ef = newEF; 
+      card.reps = reps; 
+      card.interval = I;
+      card.due = Utils.addDaysISO(Utils.todayISO(), I);
+    } catch (error) {
+      console.error('SM-2 algorithm error:', error);
+      // Fallback: set card due tomorrow
+      card.due = Utils.addDaysISO(Utils.todayISO(), 1);
+    }
+  }
+
+  /* ---------------- Enhanced Deck Operations ---------------- */
+  const Deck = {
+    addCard(front, back, tags = '') {
+      if (!front?.trim() || !back?.trim()) {
+        Toast.error('Both front and back are required');
+        return false;
+      }
+
+      const tagArray = tags.split(',').map(t => t.trim()).filter(t => t.length > 0);
+
+      const card = {
+        id: Utils.uid(),
+        front: front.trim(),
+        back: back.trim(),
+        tags: tagArray,
+        ef: 2.5,
+        interval: 0,
+        reps: 0,
+        lapses: 0,
+        due: Utils.todayISO()
+      };
+
+      Storage.cards.push(card);
+      Storage.save();
+      App.refresh();
+      Toast.success('Card added successfully');
+      return true;
+    },
+
+    updateCard(id, front, back, tags = '') {
+      if (!front?.trim() || !back?.trim()) {
+        Toast.error('Both front and back are required');
+        return false;
+      }
+
+      const card = Storage.cards.find(c => c.id === id);
+      if (card) {
+        const tagArray = tags.split(',').map(t => t.trim()).filter(t => t.length > 0);
+        card.front = front.trim();
+        card.back = back.trim();
+        card.tags = tagArray;
+        Storage.save();
+        App.refresh();
+        Toast.success('Card updated successfully');
+        return true;
+      }
+      
+      Toast.error('Card not found');
+      return false;
+    },
+
+    removeCard(id) {
+      if (!confirm('Are you sure you want to delete this card?')) {
+        return false;
+      }
+
+      const index = Storage.cards.findIndex(c => c.id === id);
+      if (index !== -1) {
+        Storage.cards.splice(index, 1);
+        Storage.save();
+        App.refresh();
+        Toast.success('Card deleted');
+        return true;
+      }
+      return false;
+    },
+
+    getDueCards(includeFuture = false) {
+      const now = new Date(Utils.todayISO());
+      const due = Storage.cards.filter(c => new Date(c.due) <= now);
+      
+      if (includeFuture && due.length === 0) {
+        const soon = Storage.cards
+          .slice()
+          .sort((a, b) => new Date(a.due) - new Date(b.due))[0];
+        if (soon) due.push(soon);
+      }
+      
+      return due;
+    }
+  };
+
+  /* ---------------- Enhanced Review System ---------------- */
+  const Review = {
+    queue: [],
+    current: null,
+
+    next(includeFuture = false) {
+      if (this.queue.length === 0) {
+        this.queue = Deck.getDueCards(includeFuture);
+      }
+      this.current = this.queue.shift() || null;
+      this.render(false);
+    },
+
+    render(revealed = false) {
+      const cardEl = document.getElementById('card');
+      const qEl = document.getElementById('q');
+      const aEl = document.getElementById('a');
+      const emptyEl = document.getElementById('empty');
+      const revealBtn = document.getElementById('reveal');
+      const bar = document.getElementById('gradebar');
+
+      cardEl.classList.toggle('revealed', revealed);
+      
+      if (!this.current) {
+        emptyEl.style.display = 'block';
+        qEl.style.display = 'none';
+        aEl.style.display = 'none';
+        revealBtn.disabled = true;
+        bar.style.display = 'none';
+        cardEl.setAttribute('aria-label', 'No cards available');
+      } else {
+        emptyEl.style.display = 'none';
+        qEl.style.display = 'block';
+        qEl.textContent = this.current.front;
+        aEl.textContent = this.current.back;
+        aEl.style.display = revealed ? 'block' : 'none';
+        revealBtn.disabled = revealed;
+        bar.style.display = revealed ? 'flex' : 'none';
+        cardEl.setAttribute('aria-label', `Card: ${this.current.front}`);
+      }
+      
+      App.updateStats();
+    },
+
+    grade(grade) {
+      if (!this.current) return;
+      
+      try {
+        const wasCorrect = grade >= 3;
+        sm2(this.current, grade);
+        Storage.recordStudy(wasCorrect);
+        Storage.save();
+        
+        // Update session stats
+        App.sessionStats.studied += 1;
+        if (wasCorrect) App.sessionStats.correct += 1;
+        App.updateSessionStats();
+        
+        Toast.success(`Card scheduled for ${Utils.fmtDate(this.current.due)}`);
+        this.next(false);
+      } catch (error) {
+        console.error('Error grading card:', error);
+        Toast.error('Failed to grade card');
+      }
+    },
+
+    reveal() {
+      if (this.current) {
+        this.render(true);
+        // Focus first grade button for keyboard navigation
+        setTimeout(() => {
+          const firstGradeBtn = document.querySelector('[data-grade]');
+          if (firstGradeBtn) firstGradeBtn.focus();
+        }, 100);
+      }
+    }
+  };
+
+  /* ---------------- Enhanced UI Management ---------------- */
+  const UI = {
+    init() {
+      this.bindEvents();
+      this.setupKeyboardShortcuts();
+      this.setupFileImport();
+      this._currentFilter = 'all';
+      this._searchQuery = '';
+      this._selectedTag = '';
+    },
+
+    bindEvents() {
+      // Review controls
+      document.getElementById('reveal').addEventListener('click', () => {
+        Review.reveal();
+      });
+
+      document.getElementById('study-anyway').addEventListener('click', () => {
+        Review.next(true);
+      });
+
+      // Grade buttons
+      document.getElementById('gradebar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-grade]');
+        if (btn) {
+          const grade = parseInt(btn.dataset.grade, 10);
+          Review.grade(grade);
+        }
+      });
+
+      // Modal controls
+      document.getElementById('manage').addEventListener('click', () => {
+        console.log('Manage button clicked');
+        this.openModal();
+      });
+      
+      document.getElementById('stats').addEventListener('click', () => {
+        this.openStatsModal();
+      });
+      
+      document.getElementById('reset-session').addEventListener('click', () => {
+        if (confirm('Reset current study session?')) {
+          App.resetSession();
+        }
+      });
+
+      document.getElementById('close').addEventListener('click', () => {
+        this.closeModal();
+      });
+      
+      document.getElementById('close-stats').addEventListener('click', () => {
+        this.closeStatsModal();
+      });
+
+      // Close modal on escape or backdrop click
+      document.getElementById('overlay').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+          this.closeModal();
+        }
+      });
+      
+      // Handle escape key in modal
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('overlay').classList.contains('show')) {
+          e.preventDefault();
+          // Cancel edit if in edit mode
+          if (this._editingCard) {
+            this.cancelEdit();
+          }
+          this.closeModal();
+        }
+      });
+
+      // Add card form
+      document.getElementById('add').addEventListener('click', () => {
+        this.addCardFromForm();
+      });
+
+      // Sample data
+      document.getElementById('seed').addEventListener('click', () => {
+        this.loadSampleCards();
+      });
+
+      // Export
+      document.getElementById('export').addEventListener('click', () => {
+        this.exportCards();
+      });
+
+      // Search functionality
+      document.getElementById('search-cards').addEventListener('input', Utils.debounce((e) => {
+        this._searchQuery = e.target.value.toLowerCase();
+        this.buildTable();
+      }, 300));
+
+      // Filter buttons
+      document.getElementById('filter-all').addEventListener('click', () => {
+        this.setFilter('all');
+      });
+      document.getElementById('filter-due').addEventListener('click', () => {
+        this.setFilter('due');
+      });
+      document.getElementById('filter-new').addEventListener('click', () => {
+        this.setFilter('new');
+      });
+      document.getElementById('filter-overdue').addEventListener('click', () => {
+        this.setFilter('overdue');
+      });
+      
+      // Tag filtering
+      document.getElementById('tag-filter').addEventListener('change', (e) => {
+        this._selectedTag = e.target.value;
+        this.buildTable();
+      });
+      
+      // Timer controls
+      document.getElementById('toggle-timer').addEventListener('click', () => {
+        Timer.toggle();
+      });
+
+      // Form submission on Enter
+      document.getElementById('front-in').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          document.getElementById('back-in').focus();
+        }
+      });
+
+      document.getElementById('back-in').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.ctrlKey) {
+          e.preventDefault();
+          this.addCardFromForm();
+        }
+      });
+    },
+
+    setupKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        // Skip if typing in input
+        if (e.target.matches('input, textarea')) return;
+        
+        // Skip if modal is open
+        if (document.getElementById('overlay').classList.contains('show')) return;
+
+        const keyMap = {
+          'Space': () => {
+            if (Review.current && !document.getElementById('card').classList.contains('revealed')) {
+              e.preventDefault();
+              Review.reveal();
+            }
+          },
+          'Digit1': () => Review.grade(0),
+          'Numpad1': () => Review.grade(0),
+          'Digit2': () => Review.grade(3),
+          'Numpad2': () => Review.grade(3),
+          'Digit3': () => Review.grade(4),
+          'Numpad3': () => Review.grade(4),
+          'Digit4': () => Review.grade(5),
+          'Numpad4': () => Review.grade(5),
+          'KeyM': () => this.openModal(),
+          'KeyS': () => this.openStatsModal(),
+          'KeyT': () => Timer.toggle(),
+          'KeyN': () => Review.next(true), // Study next card anyway
+          'KeyR': () => { if (e.ctrlKey) { e.preventDefault(); App.resetSession(); } },
+          'ArrowUp': () => { if (Review.current) Review.reveal(); },
+          'ArrowDown': () => { if (Review.current && document.getElementById('card').classList.contains('revealed')) Review.grade(4); },
+          'Escape': () => this.closeModal()
+        };
+
+        const handler = keyMap[e.code];
+        if (handler) {
+          // Special handling for different key types
+          const isGradeKey = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'].includes(e.code);
+          const isRevealKey = e.code === 'Space' || e.code === 'ArrowUp';
+          const isNavigationKey = ['KeyM', 'KeyS', 'KeyT', 'KeyN', 'Escape'].includes(e.code);
+          const isSessionKey = e.code === 'KeyR' && e.ctrlKey;
+          const cardRevealed = document.getElementById('card').classList.contains('revealed');
+          
+          if (isGradeKey && Review.current && cardRevealed) {
+            e.preventDefault();
+            handler();
+          } else if (isRevealKey && Review.current && !cardRevealed) {
+            e.preventDefault();
+            handler();
+          } else if (e.code === 'ArrowDown' && Review.current && cardRevealed) {
+            e.preventDefault();
+            handler();
+          } else if (isNavigationKey || isSessionKey) {
+            e.preventDefault();
+            handler();
+          }
+        }
+      });
+    },
+
+    setupFileImport() {
+      const fileInput = document.getElementById('import-file');
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        if (file.size > CONFIG.MAX_IMPORT_SIZE) {
+          Toast.error('File is too large (max 5MB)');
+          return;
+        }
+
+        if (!file.name.endsWith('.json')) {
+          Toast.error('Please select a JSON file');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            if (Storage.import(e.target.result)) {
+              App.refresh();
+              this.buildTable();
+              if (!Review.current) Review.next(false);
+            }
+          } finally {
+            fileInput.value = ''; // Reset input
+          }
+        };
+        reader.onerror = () => {
+          Toast.error('Failed to read file');
+          fileInput.value = '';
+        };
+        reader.readAsText(file);
+      });
+    },
+
+    openModal() {
+      console.log('Opening modal...');
+      const overlay = document.getElementById('overlay');
+      if (!overlay) {
+        console.error('Modal overlay element not found!');
+        return;
+      }
+      overlay.classList.add('show');
+      overlay.setAttribute('aria-hidden', 'false');
+      
+      // Set default filter to 'all'
+      this.setFilter('all');
+      this.updateTagFilter();
+      this.buildTable();
+      
+      // Focus first input
+      setTimeout(() => {
+        document.getElementById('front-in').focus();
+      }, 100);
+
+      // Prevent body scrolling
+      document.body.style.overflow = 'hidden';
+    },
+
+    closeModal() {
+      const overlay = document.getElementById('overlay');
+      overlay.classList.remove('show');
+      overlay.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    },
+    
+    openStatsModal() {
+      const overlay = document.getElementById('stats-overlay');
+      overlay.classList.add('show');
+      overlay.setAttribute('aria-hidden', 'false');
+      this.buildStatsView();
+      document.body.style.overflow = 'hidden';
+    },
+    
+    closeStatsModal() {
+      const overlay = document.getElementById('stats-overlay');
+      overlay.classList.remove('show');
+      overlay.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    },
+    
+    buildStatsView() {
+      const cards = Storage.cards;
+      const stats = Storage.stats;
+      const today = new Date(Utils.todayISO());
+      
+      // Basic stats
+      document.getElementById('stats-total-cards').textContent = cards.length;
+      document.getElementById('stats-due-today').textContent = cards.filter(c => new Date(c.due) <= today).length;
+      document.getElementById('stats-new-cards').textContent = cards.filter(c => c.reps === 0).length;
+      document.getElementById('stats-overdue').textContent = cards.filter(c => new Date(c.due) < today).length;
+      document.getElementById('stats-studied-today').textContent = stats.studiedToday;
+      
+      // Average EF
+      const avgEF = cards.length > 0 ? (cards.reduce((sum, c) => sum + (c.ef || 2.5), 0) / cards.length).toFixed(2) : '2.50';
+      document.getElementById('stats-avg-ef').textContent = avgEF;
+      
+      // Retention rate
+      const retentionRate = stats.totalStudied > 0 ? ((stats.totalCorrect / stats.totalStudied) * 100).toFixed(1) + '%' : 'N/A';
+      document.getElementById('stats-retention').textContent = retentionRate;
+      
+      // Learning vs mature cards
+      const learning = cards.filter(c => c.interval < 21).length;
+      const mature = cards.filter(c => c.interval >= 21).length;
+      document.getElementById('stats-learning').textContent = learning;
+      document.getElementById('stats-mature').textContent = mature;
+      
+      // Total lapses
+      const totalLapses = cards.reduce((sum, c) => sum + (c.lapses || 0), 0);
+      document.getElementById('stats-total-lapses').textContent = totalLapses;
+      
+      // Study streak
+      const streak = this.calculateStreak();
+      document.getElementById('stats-streak').textContent = `${streak} days`;
+      
+      // Last study
+      const lastStudy = stats.lastStudyDate ? Utils.fmtDate(stats.lastStudyDate) : 'Never';
+      document.getElementById('stats-last-study').textContent = lastStudy;
+      
+      // History table
+      this.buildHistoryTable();
+    },
+    
+    calculateStreak() {
+      const history = Storage.stats.dailyHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+      let streak = 0;
+      const today = new Date();
+      
+      for (let i = 0; i < history.length; i++) {
+        const date = new Date(history[i].date);
+        const daysDiff = Math.floor((today - date) / (1000 * 60 * 60 * 24));
+        
+        if (daysDiff === streak && history[i].studied > 0) {
+          streak++;
+        } else {
+          break;
+        }
+      }
+      
+      return streak;
+    },
+    
+    buildHistoryTable() {
+      const tbody = document.getElementById('stats-history');
+      tbody.innerHTML = '';
+      
+      const history = Storage.stats.dailyHistory
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 10); // Show last 10 days
+      
+      for (const entry of history) {
+        const tr = document.createElement('tr');
+        
+        const tdDate = document.createElement('td');
+        tdDate.textContent = Utils.fmtDate(entry.date);
+        
+        const tdStudied = document.createElement('td');
+        tdStudied.textContent = entry.studied;
+        tdStudied.className = 'right';
+        
+        const tdRate = document.createElement('td');
+        tdRate.textContent = entry.total > 0 ? ((entry.correct / entry.total) * 100).toFixed(1) + '%' : 'N/A';
+        tdRate.className = 'right';
+        
+        tr.append(tdDate, tdStudied, tdRate);
+        tbody.appendChild(tr);
+      }
+      
+      if (history.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 3;
+        td.textContent = 'No study history yet';
+        td.className = 'muted';
+        td.style.textAlign = 'center';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+    },
+
+    editCard(card) {
+      // Populate the form fields with card data
+      document.getElementById('front-in').value = card.front;
+      document.getElementById('back-in').value = card.back;
+      document.getElementById('tags-in').value = (card.tags || []).join(', ');
+      
+      // Change the add button to update mode
+      const addBtn = document.getElementById('add');
+      const originalText = addBtn.textContent;
+      addBtn.textContent = 'Update Card';
+      addBtn.className = 'btn btn-accent';
+      
+      // Store the card being edited
+      this._editingCard = card;
+      
+      // Focus the front input
+      document.getElementById('front-in').focus();
+      
+      // Add a cancel button
+      if (!document.getElementById('cancel-edit')) {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.id = 'cancel-edit';
+        cancelBtn.className = 'btn';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.onclick = () => {
+          this.cancelEdit();
+        };
+        addBtn.parentNode.insertBefore(cancelBtn, addBtn.nextSibling);
+      }
+      
+      Toast.success('Editing card - click Update to save changes');
+    },
+    
+    cancelEdit() {
+      // Clear the form
+      document.getElementById('front-in').value = '';
+      document.getElementById('back-in').value = '';
+      document.getElementById('tags-in').value = '';
+      
+      // Restore the add button
+      const addBtn = document.getElementById('add');
+      addBtn.textContent = 'Add Card';
+      
+      // Remove cancel button
+      const cancelBtn = document.getElementById('cancel-edit');
+      if (cancelBtn) {
+        cancelBtn.remove();
+      }
+      
+      // Clear editing state
+      this._editingCard = null;
+    },
+
+    addCardFromForm() {
+      const frontInput = document.getElementById('front-in');
+      const backInput = document.getElementById('back-in');
+      const tagsInput = document.getElementById('tags-in');
+      
+      // Check if we're editing an existing card
+      if (this._editingCard) {
+        if (Deck.updateCard(this._editingCard.id, frontInput.value, backInput.value, tagsInput.value)) {
+          this.cancelEdit();
+          this.buildTable();
+          this.updateTagFilter();
+        }
+      } else {
+        if (Deck.addCard(frontInput.value, backInput.value, tagsInput.value)) {
+          frontInput.value = '';
+          backInput.value = '';
+          tagsInput.value = '';
+          this.buildTable();
+          this.updateTagFilter();
+          if (!Review.current) Review.next(false);
+          frontInput.focus();
+        }
+      }
+    },
+
+    loadSampleCards() {
+      if (!confirm('Load sample cards based on the Nouwen text?')) return;
+      
+      const SAMPLE = [
+        ["What does Nouwen mean by "worry" here?", "A mind preoccupied with many 'ifs'; occupied and preoccupied while feeling bored, resentful, depressed, lonely.", "nouwen, psychology"],
+        ["Two words that describe the modern condition?", "Filled and unfulfilled.", "nouwen, modern-life"],
+        ["First task for discontent?", "Honesty, courage, trust—unmask self-deception and trust renewal.", "nouwen, spiritual-growth"],
+        ["Image for busyness?", "Overpacked suitcases; always behind schedule.", "nouwen, metaphor"],
+        ["More enslaving than occupations?", "Preoccupations—the 'ifs' that fill time before we arrive.", "nouwen, psychology"],
+        ["Paradox of our time?", "Busy and bored simultaneously; full yet unfulfilled.", "nouwen, modern-life"],
+        ["Define "frozen anger."", "Resentment that poisons society.", "nouwen, emotions"],
+        ["When does depression arise?", "When presence feels insignificant and absence preferred; guilt about being alive.", "nouwen, psychology, emotions"],
+        ["Common thread of boredom/resentment/depression?", "Disconnectedness → not-belonging.", "nouwen, psychology"],
+        ["How does loneliness manifest?", "Isolation despite people around; affects family, school, work, neighborhoods.", "nouwen, emotions, social"],
+        
+        // Additional cards from the conclusion content
+        ["What is required to dispel discontent?", "Honesty, courage, and trust to unmask self-deceptive games and confront how we live.", "nouwen, spiritual-growth"],
+        ["How are modern people described?", "As 'worrying people' who are filled yet unfulfilled.", "nouwen, modern-life"],
+        ["What characterizes our daily experience of busyness?", "Like overpacked suitcases bursting at the seams, always behind schedule.", "nouwen, metaphor, modern-life"],
+        ["What does it mean to be preoccupied?", "To fill our time and place long before we are there—a mind filled with 'ifs'.", "nouwen, psychology"],
+        ["What questions show preoccupation?", "What if I get the flu? What if I lose my job? What if my child is not home on time?", "nouwen, psychology, worry"],
+        ["How does boredom link to resentment?", "When busy but wondering if busyness means anything, we feel used, manipulated, and exploited.", "nouwen, emotions, psychology"],
+        ["What is the progression from anger to resentment?", "Hot anger gradually becomes cold anger—'frozen anger' that poisons society.", "nouwen, emotions"],
+        ["What is the most debilitating expression of unfulfillment?", "Depression—feeling not only that presence makes little difference but absence might be preferred.", "nouwen, psychology, emotions"],
+        ["What kind of guilt accompanies depression?", "Guilt not connected with particular actions, but with life itself—guilty for being alive.", "nouwen, psychology, emotions, guilt"],
+        ["What despairing question can arise from meaningless work?", "Is my life worth living? (when wondering if the world might be better off without what we produce)", "nouwen, existential, meaning"],
+        ["How is disconnectedness experienced interpersonally?", "As loneliness—perceiving ourselves as isolated individuals not part of any supporting community.", "nouwen, emotions, social, loneliness"],
+        ["Where does loneliness appear in modern life?", "Family life, neighborhood life, school life, business life—affecting all ages and settings.", "nouwen, social, loneliness"],
+        ["What cry emerges from pervading loneliness?", "Is there anyone who really cares? Anyone who can take away my inner isolation? Anyone with whom I can feel at home?", "nouwen, loneliness, social"],
+        ["What constitutes the core of much human suffering?", "The paralyzing sense of separation—feeling cut off from the human family.", "nouwen, psychology, suffering"],
+        ["When can we accept demanding tasks?", "When we believe our pains and struggles connect us with others in the common human struggle for a better future.", "nouwen, meaning, community"],
+        ["When do we lose courage to live?", "When we think of ourselves as passive bystanders, cut off from meaningful participation.", "nouwen, meaning, despair"]
+      ];
+
+      let added = 0;
+      for (const [front, back, tags] of SAMPLE) {
+        if (Deck.addCard(front, back, tags || '')) {
+          added++;
+        }
+      }
+
+      if (added > 0) {
+        Review.next(false);
+        this.buildTable();
+        this.updateTagFilter();
+        Toast.success(`Added ${added} sample cards`);
+      }
+    },
+
+    exportCards() {
+      const data = Storage.export();
+      if (!data) return;
+
+      try {
+        // Create downloadable file
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `nouwen-srs-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        Toast.success('Export downloaded successfully');
+      } catch (error) {
+        // Fallback: open in new window
+        const w = window.open('', '_blank');
+        if (w) {
+          w.document.write(`<pre>${Utils.sanitizeHTML(data)}</pre>`);
+          w.document.title = 'SRS Export';
+          Toast.success('Export opened in new window');
+        } else {
+          Toast.error('Failed to export - please check popup blocker');
+        }
+      }
+    },
+    
+    setFilter(type) {
+      this._currentFilter = type;
+      
+      // Update button states
+      document.querySelectorAll('[id^="filter-"]').forEach(btn => {
+        btn.classList.remove('btn-accent');
+      });
+      document.getElementById(`filter-${type}`).classList.add('btn-accent');
+      
+      this.buildTable();
+    },
+
+    getFilteredCards() {
+      let cards = Storage.cards.slice();
+      const today = new Date(Utils.todayISO());
+      
+      // Apply filter
+      switch (this._currentFilter) {
+        case 'due':
+          cards = cards.filter(c => new Date(c.due) <= today);
+          break;
+        case 'new':
+          cards = cards.filter(c => c.reps === 0);
+          break;
+        case 'overdue':
+          cards = cards.filter(c => new Date(c.due) < today);
+          break;
+        case 'all':
+        default:
+          // No additional filtering
+          break;
+      }
+      
+      // Apply search
+      if (this._searchQuery) {
+        cards = cards.filter(c => 
+          c.front.toLowerCase().includes(this._searchQuery) ||
+          c.back.toLowerCase().includes(this._searchQuery) ||
+          (c.tags && c.tags.some(tag => tag.toLowerCase().includes(this._searchQuery)))
+        );
+      }
+      
+      // Apply tag filter
+      if (this._selectedTag) {
+        cards = cards.filter(c => c.tags && c.tags.includes(this._selectedTag));
+      }
+      
+      return cards.sort((a, b) => new Date(a.due) - new Date(b.due));
+    },
+
+    buildTable: Utils.debounce(function() {
+      const tbody = document.getElementById('table');
+      tbody.innerHTML = '';
+      
+      const sorted = this.getFilteredCards();
+
+      if (sorted.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 6;
+        td.textContent = this._searchQuery || this._currentFilter !== 'all' || this._selectedTag ? 
+          'No cards match your filter.' : 
+          'No cards yet. Add some above!';
+        td.className = 'muted';
+        td.style.textAlign = 'center';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      for (const card of sorted) {
+        const tr = document.createElement('tr');
+        
+        const tdF = document.createElement('td');
+        tdF.textContent = card.front.length > 40 ? 
+          card.front.substring(0, 37) + '...' : 
+          card.front;
+        tdF.title = card.front;
+        
+        const tdT = document.createElement('td');
+        if (card.tags && card.tags.length > 0) {
+          const tagSpan = document.createElement('span');
+          tagSpan.style.fontSize = '11px';
+          tagSpan.style.color = 'var(--muted)';
+          tagSpan.textContent = card.tags.slice(0, 2).join(', ');
+          if (card.tags.length > 2) {
+            tagSpan.textContent += ` +${card.tags.length - 2}`;
+          }
+          tagSpan.title = card.tags.join(', ');
+          tdT.appendChild(tagSpan);
+        } else {
+          tdT.textContent = '-';
+          tdT.className = 'muted';
+        }
+        
+        const tdD = document.createElement('td');
+        tdD.textContent = Utils.fmtDate(card.due);
+        tdD.className = 'right';
+        
+        const tdI = document.createElement('td');
+        tdI.textContent = card.interval || 0;
+        tdI.className = 'right';
+        
+        const tdE = document.createElement('td');
+        tdE.textContent = (card.ef || 2.5).toFixed(2);
+        tdE.className = 'right';
+        
+        const tdX = document.createElement('td');
+        tdX.className = 'right';
+        
+        const editBtn = document.createElement('button');
+        editBtn.className = 'btn';
+        editBtn.textContent = 'Edit';
+        editBtn.style.marginRight = '4px';
+        editBtn.setAttribute('aria-label', `Edit card: ${card.front}`);
+        editBtn.onclick = () => {
+          this.editCard(card);
+        };
+        
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn';
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.setAttribute('aria-label', `Delete card: ${card.front}`);
+        deleteBtn.onclick = () => {
+          Deck.removeCard(card.id);
+          this.buildTable();
+        };
+        
+        tdX.appendChild(editBtn);
+        tdX.appendChild(deleteBtn);
+        
+        tr.append(tdF, tdT, tdD, tdI, tdE, tdX);
+        tbody.appendChild(tr);
+      }
+    }, 100),
+    
+    updateTagFilter() {
+      const select = document.getElementById('tag-filter');
+      const allTags = new Set();
+      
+      // Collect all unique tags
+      Storage.cards.forEach(card => {
+        if (card.tags) {
+          card.tags.forEach(tag => allTags.add(tag));
+        }
+      });
+      
+      // Clear and rebuild options
+      select.innerHTML = '<option value="">All Tags</option>';
+      
+      Array.from(allTags).sort().forEach(tag => {
+        const option = document.createElement('option');
+        option.value = tag;
+        option.textContent = tag;
+        select.appendChild(option);
+      });
+      
+      // Restore selection if it exists
+      if (this._selectedTag && allTags.has(this._selectedTag)) {
+        select.value = this._selectedTag;
+      } else {
+        this._selectedTag = '';
+        select.value = '';
+      }
+    }
+  };
+  
+  /* ---------------- Study Timer ---------------- */
+  const Timer = {
+    startTime: null,
+    elapsedTime: 0,
+    isRunning: false,
+    intervalId: null,
+    breakReminderShown: false,
+    
+    toggle() {
+      if (this.isRunning) {
+        this.pause();
+      } else {
+        this.start();
+      }
+    },
+    
+    start() {
+      this.startTime = Date.now() - this.elapsedTime;
+      this.isRunning = true;
+      this.breakReminderShown = false;
+      
+      document.getElementById('toggle-timer').textContent = 'Pause Timer';
+      document.getElementById('timer-display').style.display = 'inline';
+      
+      this.intervalId = setInterval(() => {
+        this.updateDisplay();
+        this.checkBreakReminder();
+      }, 1000);
+      
+      Toast.success('Study timer started');
+    },
+    
+    pause() {
+      this.elapsedTime = Date.now() - this.startTime;
+      this.isRunning = false;
+      
+      if (this.intervalId) {
+        clearInterval(this.intervalId);
+        this.intervalId = null;
+      }
+      
+      document.getElementById('toggle-timer').textContent = 'Resume Timer';
+      Toast.success('Timer paused');
+    },
+    
+    reset() {
+      this.pause();
+      this.elapsedTime = 0;
+      this.startTime = null;
+      this.breakReminderShown = false;
+      
+      document.getElementById('toggle-timer').textContent = 'Start Timer';
+      document.getElementById('timer-display').style.display = 'none';
+      document.getElementById('timer-display').textContent = '00:00';
+    },
+    
+    updateDisplay() {
+      if (!this.isRunning) return;
+      
+      const elapsed = Date.now() - this.startTime;
+      const minutes = Math.floor(elapsed / 60000);
+      const seconds = Math.floor((elapsed % 60000) / 1000);
+      
+      const display = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      document.getElementById('timer-display').textContent = display;
+    },
+    
+    checkBreakReminder() {
+      if (this.breakReminderShown || !this.isRunning) return;
+      
+      const elapsed = Date.now() - this.startTime;
+      const minutes = elapsed / 60000;
+      
+      if (minutes >= CONFIG.BREAK_REMINDER_MINUTES) {
+        this.showBreakReminder();
+        this.breakReminderShown = true;
+      }
+    },
+    
+    showBreakReminder() {
+      if (confirm(`You've been studying for ${CONFIG.BREAK_REMINDER_MINUTES} minutes! Take a ${CONFIG.BREAK_DURATION_MINUTES} minute break?`)) {
+        this.startBreak();
+      }
+    },
+    
+    startBreak() {
+      this.pause();
+      Toast.success(`Break time! Come back in ${CONFIG.BREAK_DURATION_MINUTES} minutes`);
+      
+      // Optional: Set a break timer
+      setTimeout(() => {
+        if (confirm('Break time is over! Ready to continue studying?')) {
+          this.reset();
+          Toast.success('Welcome back! Ready to study?');
+        }
+      }, CONFIG.BREAK_DURATION_MINUTES * 60000);
+    }
+  };
+
+  /* ---------------- Main Application ---------------- */
+  const App = {
+    sessionStats: { studied: 0, correct: 0, startTime: Date.now() },
+    
+    init() {
+      console.log('Initializing SRS app...');
+      Storage.load();
+      UI.init();
+      
+      // Load sample cards if this is the first time
+      if (Storage.cards.length === 0) {
+        console.log('No cards found, loading samples...');
+        this.loadSampleCards();
+      }
+      
+      this.refresh();
+      Review.next(false);
+
+      // Handle visibility change to refresh when returning to tab
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          this.refresh();
+        }
+      });
+    },
+
+    updateStats() {
+      const now = new Date(Utils.todayISO());
+      const dueCount = Storage.cards.filter(c => new Date(c.due) <= now).length;
+      const newCount = Storage.cards.filter(c => c.reps === 0).length;
+      const totalCount = Storage.cards.length;
+
+      document.getElementById('stat-due').textContent = `Due: ${dueCount}`;
+      document.getElementById('stat-new').textContent = `New: ${newCount}`;
+      document.getElementById('stat-total').textContent = `Total: ${totalCount}`;
+    },
+
+    refresh() {
+      this.updateStats();
+      this.updateSessionStats();
+      if (!Review.current) {
+        Review.render(false);
+      }
+    },
+    
+    updateSessionStats() {
+      const sessionEl = document.getElementById('session-stats');
+      if (this.sessionStats.studied > 0) {
+        const accuracy = ((this.sessionStats.correct / this.sessionStats.studied) * 100).toFixed(0);
+        const sessionTime = Math.floor((Date.now() - this.sessionStats.startTime) / 60000);
+        const timeText = sessionTime > 0 ? ` in ${sessionTime}m` : '';
+        sessionEl.textContent = `Session: ${this.sessionStats.studied} studied (${accuracy}% correct)${timeText}`;
+      } else {
+        sessionEl.textContent = 'Session: 0 studied';
+      }
+    },
+    
+    resetSession() {
+      this.sessionStats = { studied: 0, correct: 0, startTime: Date.now() };
+      Timer.reset();
+      this.updateSessionStats();
+      Toast.success('Session reset');
+    },
+    
+    loadSampleCards() {
+      const SAMPLE = [
+        ["What does Nouwen mean by "worry" here?", "A mind preoccupied with many 'ifs'; occupied and preoccupied while feeling bored, resentful, depressed, lonely.", "nouwen, psychology"],
+        ["Two words that describe the modern condition?", "Filled and unfulfilled.", "nouwen, modern-life"],
+        ["First task for discontent?", "Honesty, courage, trust—unmask self-deception and trust renewal.", "nouwen, spiritual-growth"],
+        ["Image for busyness?", "Overpacked suitcases; always behind schedule.", "nouwen, metaphor"],
+        ["More enslaving than occupations?", "Preoccupations—the 'ifs' that fill time before we arrive.", "nouwen, psychology"],
+        ["Paradox of our time?", "Busy and bored simultaneously; full yet unfulfilled.", "nouwen, modern-life"],
+        ["Define "frozen anger."", "Resentment that poisons society.", "nouwen, emotions"],
+        ["When does depression arise?", "When presence feels insignificant and absence preferred; guilt about being alive.", "nouwen, psychology, emotions"],
+        ["Common thread of boredom/resentment/depression?", "Disconnectedness → not-belonging.", "nouwen, psychology"],
+        ["How does loneliness manifest?", "Isolation despite people around; affects family, school, work, neighborhoods.", "nouwen, emotions, social"],
+        
+        // Additional cards from the conclusion content
+        ["What is required to dispel discontent?", "Honesty, courage, and trust to unmask self-deceptive games and confront how we live.", "nouwen, spiritual-growth"],
+        ["How are modern people described?", "As 'worrying people' who are filled yet unfulfilled.", "nouwen, modern-life"],
+        ["What characterizes our daily experience of busyness?", "Like overpacked suitcases bursting at the seams, always behind schedule.", "nouwen, metaphor, modern-life"],
+        ["What does it mean to be preoccupied?", "To fill our time and place long before we are there—a mind filled with 'ifs'.", "nouwen, psychology"],
+        ["What questions show preoccupation?", "What if I get the flu? What if I lose my job? What if my child is not home on time?", "nouwen, psychology, worry"],
+        ["How does boredom link to resentment?", "When busy but wondering if busyness means anything, we feel used, manipulated, and exploited.", "nouwen, emotions, psychology"],
+        ["What is the progression from anger to resentment?", "Hot anger gradually becomes cold anger—'frozen anger' that poisons society.", "nouwen, emotions"],
+        ["What is the most debilitating expression of unfulfillment?", "Depression—feeling not only that presence makes little difference but absence might be preferred.", "nouwen, psychology, emotions"],
+        ["What kind of guilt accompanies depression?", "Guilt not connected with particular actions, but with life itself—guilty for being alive.", "nouwen, psychology, emotions, guilt"],
+        ["What despairing question can arise from meaningless work?", "Is my life worth living? (when wondering if the world might be better off without what we produce)", "nouwen, existential, meaning"],
+        ["How is disconnectedness experienced interpersonally?", "As loneliness—perceiving ourselves as isolated individuals not part of any supporting community.", "nouwen, emotions, social, loneliness"],
+        ["Where does loneliness appear in modern life?", "Family life, neighborhood life, school life, business life—affecting all ages and settings.", "nouwen, social, loneliness"],
+        ["What cry emerges from pervading loneliness?", "Is there anyone who really cares? Anyone who can take away my inner isolation? Anyone with whom I can feel at home?", "nouwen, loneliness, social"],
+        ["What constitutes the core of much human suffering?", "The paralyzing sense of separation—feeling cut off from the human family.", "nouwen, psychology, suffering"],
+        ["When can we accept demanding tasks?", "When we believe our pains and struggles connect us with others in the common human struggle for a better future.", "nouwen, meaning, community"],
+        ["When do we lose courage to live?", "When we think of ourselves as passive bystanders, cut off from meaningful participation.", "nouwen, meaning, despair"]
+      ];
+
+      let added = 0;
+      for (const [front, back, tags] of SAMPLE) {
+        if (Deck.addCard(front, back, tags || '')) {
+          added++;
+        }
+      }
+
+      if (added > 0) {
+        console.log(`Loaded ${added} sample cards`);
+        Toast.success(`Welcome! Loaded ${added} comprehensive Nouwen cards covering worry, discontent, and modern life.`);
+      }
+    }
+  };
+
+  /* ---------------- Initialize Application ---------------- */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => App.init());
+  } else {
+    App.init();
+  }
+
+  // Export for debugging
+  window.SRS_DEBUG = { Storage, Review, Deck, Toast };
+
+})();
+</script>
+</body>
+</html>
